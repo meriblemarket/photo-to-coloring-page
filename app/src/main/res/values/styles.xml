@@ -1,0 +1,8 @@
+<resources>
+    <color name="crayon">#FFD12E</color>
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/crayon</item>
+        <item name="android:statusBarColor">@color/crayon</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Photo to coloring page</title>
+<meta name="claude:search" content="A tool that turns a photo into a black-and-white outline for coloring in. Take or choose a photo, pick simple, detailed or very detailed lines, adjust detail and line thickness, fix lines with a pen and eraser, then save a PNG or collect pages into a printable coloring book PDF. Bright crayon-yellow look with a photo-to-outline wipe. Also called a line art maker or coloring book generator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd12e,#2b2140);--ink:light-dark(#1d1830,#fff6da);--panel:light-dark(#fff,#3a2e55);--soft:light-dark(#fff0b8,#4a3c69);--red:light-dark(#d92d3a,#ff7a70);--onred:light-dark(#fff,#2b1020)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 Fredoka,ui-rounded,system-ui,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}h1{font:600 clamp(26px,5vw,38px)/1.05 Fredoka,ui-rounded,system-ui,sans-serif}h2{font:600 22px/1.1 Fredoka,ui-rounded,system-ui,sans-serif}
+button,.pick{font:500 16px/1.1 inherit;font-family:inherit;min-height:46px;padding:10px 16px;border:0;border-radius:12px;background:var(--soft);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.main{background:var(--red);color:var(--onred)}button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:focus-visible,.pick:focus-within{outline:3px solid var(--red);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row>*{flex:1 1 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+main{max-width:1160px;margin:auto;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+header{display:grid;gap:12px}.pick input{position:absolute;opacity:0;width:1px;height:1px}
+#sheet{position:relative;background:#fff;border-radius:6px;overflow:hidden;box-shadow:0 6px 0 #0002;line-height:0}
+#cv{width:100%;height:auto;max-height:72vh;object-fit:contain;display:block;touch-action:pan-y;background:#fff}
+#busy{position:absolute;inset:auto 0 0;background:var(--ink);color:var(--bg);line-height:1.4;padding:8px 14px;text-align:center}
+.panel{background:var(--panel);border-radius:18px;padding:16px;display:grid;gap:14px;align-content:start}
+label.s{display:grid;gap:4px;font-weight:500}label.s small{font-weight:400;font-size:14px}
+input[type=range]{width:100%;height:32px;accent-color:var(--red);margin:0}
+select{font:inherit;min-height:46px;border-radius:12px;border:2px solid var(--ink);padding:0 10px;background:var(--panel);color:var(--ink);width:100%}
+.ck{display:flex;gap:10px;align-items:center;min-height:44px}.ck input{width:22px;height:22px;accent-color:var(--red)}
+#left{display:grid;gap:10px;align-content:start}#msg{min-height:1.45em}
+@media(min-width:860px){main{grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr)}header{grid-column:1/-1;grid-template-columns:1fr auto;align-items:center}#book{grid-column:1/-1}}
+</style>
+<main>
+<header><h1>Photo to coloring page</h1>
+<div class="row"><label class="pick main">Take photo<input id="cam" type="file" accept="image/*" capture="environment"></label><label class="pick">Choose photo<input id="gal" type="file" accept="image/*"></label></div></header>
+<section id="left">
+<div id="sheet"><canvas id="cv" width="1100" height="1100" aria-label="Your coloring page"></canvas><div id="busy" hidden>Drawing the lines…</div></div>
+<div class="row" role="group" aria-label="View and editing tools"><button id="t-compare">Compare</button><button id="t-view">Outline</button><button id="t-pen">Pen</button><button id="t-erase">Eraser</button><button id="undo">Undo</button><button id="rot">Rotate</button></div>
+<p id="msg" role="status">This is a sample picture. Drag across it to compare.</p>
+</section>
+<section class="panel">
+<div class="row" role="group" aria-label="Detail level"><button id="l-simple">Simple</button><button id="l-medium">Detailed</button><button id="l-fine">Very detailed</button></div>
+<label class="s">Detail<small>Fewer lines for little kids, more for grown-ups</small><input id="detail" type="range" min="0" max="100" value="55"></label>
+<label class="s">Line thickness<input id="thick" type="range" min="10" max="80" value="32"></label>
+<label class="s">Smooth out texture<small>Raise this for fur, grass or grainy photos</small><input id="simp" type="range" min="0" max="100" value="35"></label>
+<label class="s">Remove small marks<input id="speck" type="range" min="0" max="100" value="35"></label>
+<div class="row"><button id="add" class="main">Add to book</button><button id="png">Save picture</button></div>
+</section>
+<style>
+#pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
+.pg{display:grid;gap:6px}.pg canvas{width:100%;aspect-ratio:3/4;object-fit:contain;background:#fff;border-radius:6px;border:2px solid var(--ink)}
+.pg .row{gap:4px}.pg button{padding:6px;min-height:44px;font-size:14px}
+.opts{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:end}
+</style>
+<section class="panel" id="book"><h2>Your book</h2><p id="empty">Add pages and they'll collect here, ready to save as one PDF.</p><div id="pages"></div>
+<div class="opts"><label class="s">Paper size<select id="paper"><option value="612,792">US Letter, 8.5 × 11 in</option><option value="595,842">A4</option><option value="576,720">8 × 10 in</option><option value="612,612">Square, 8.5 × 8.5 in</option></select></label>
+<label class="ck"><input id="backs" type="checkbox" checked>Blank page after each picture</label><button id="pdf" class="main" disabled>Save book as PDF</button></div></section>
+</main>
+<script>{
+const $=i=>document.getElementById(i),cv=$('cv'),cx=cv.getContext('2d'),S=1.5,MAX=1600
+const LEVELS={simple:{detail:30,thick:42,simp:60,speck:55},medium:{detail:55,thick:32,simp:35,speck:35},fine:{detail:80,thick:24,simp:15,speck:20}},DEF=LEVELS.medium
+let W=0,H=0,photo=null,rgb=null,grad=null,lines=[],edits=[],tool='compare',split=.5,sample=true,ready=false,job=0,book=[],dl=null
+const app=window.AndroidApp||null
+if(!app&&window.claude&&claude.use)claude.use('downloads').then(d=>dl=d).catch(()=>{})
+const say=t=>$('msg').textContent=t
+
+/* ---------- photo to lines ---------- */
+function box(s,w,h,r){const t=new Float32Array(w*h),o=new Float32Array(w*h)
+ for(let y=0;y<h;y++){let a=0,n=0,k=y*w;for(let x=0;x<Math.min(r,w);x++){a+=s[k+x];n++}
+  for(let x=0;x<w;x++){if(x+r<w){a+=s[k+x+r];n++}if(x-r-1>=0){a-=s[k+x-r-1];n--}t[k+x]=a/n}}
+ const a=new Float64Array(w);let n=0
+ for(let y=0;y<Math.min(r,h);y++){for(let x=0;x<w;x++)a[x]+=t[y*w+x];n++}
+ for(let y=0;y<h;y++){if(y+r<h){const k=(y+r)*w;for(let x=0;x<w;x++)a[x]+=t[k+x];n++}
+  if(y-r-1>=0){const k=(y-r-1)*w;for(let x=0;x<w;x++)a[x]-=t[k+x];n--}
+  const k=y*w;for(let x=0;x<w;x++)o[k+x]=a[x]/n}
+ return o}
+/* edge-preserving smoothing: flattens texture, keeps outlines */
+function guided(I,w,h,r,eps){const N=w*h,q=new Float32Array(N);for(let i=0;i<N;i++)q[i]=I[i]*I[i]
+ const m=box(I,w,h,r),v=box(q,w,h,r),b=new Float32Array(N)
+ for(let i=0;i<N;i++){const s=Math.max(0,v[i]-m[i]*m[i]);v[i]=s/(s+eps);b[i]=m[i]*(1-v[i])}
+ const A=box(v,w,h,r),B=box(b,w,h,r);for(let i=0;i<N;i++)q[i]=A[i]*I[i]+B[i];return q}
+function gradient(){const s=$('simp').value/100,N=W*H,xx=new Float32Array(N),yy=new Float32Array(N),xy=new Float32Array(N)
+ for(let c of rgb){const e=(.015+.145*s)**2,r=Math.round(3+7*s)
+  c=guided(c,W,H,r,e);c=guided(c,W,H,r,e);c=box(box(c,W,H,1),W,H,1);if(s>.3)c=box(c,W,H,1);if(s>.6)c=box(c,W,H,2)
+  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x,
+   gx=c[i+1-W]+2*c[i+1]+c[i+1+W]-c[i-1-W]-2*c[i-1]-c[i-1+W],gy=c[i-1+W]+2*c[i+W]+c[i+1+W]-c[i-1-W]-2*c[i-W]-c[i+1-W]
+   xx[i]+=gx*gx;yy[i]+=gy*gy;xy[i]+=gx*gy}}
+ let m=new Float32Array(N);const out=new Float32Array(N),peaks=[]
+ for(let i=0;i<N;i++){const d=xx[i]-yy[i];m[i]=Math.sqrt((xx[i]+yy[i]+Math.sqrt(d*d+4*xy[i]*xy[i]))/2)}
+ /* judge each edge against its surroundings, so faint features such as faces still show */
+ const near=box(m,W,H,Math.round(Math.max(W,H)*.035)),raw=m;m=raw.map((v,i)=>v<.02?0:v/(near[i]*1.6+.13))
+ for(let y=2;y<H-2;y++)for(let x=2;x<W-2;x++){const i=y*W+x;if(m[i]<.08)continue
+  const a=.5*Math.atan2(2*xy[i],xx[i]-yy[i]),k=((Math.round(a/(Math.PI/4))%4)+4)%4,o=[1,1+W,W,W-1][k]
+  let top=m[i]>=m[i-o]&&m[i]>m[i+o];const R=o===1||o===W?7:5 /* a weaker ridge with no real dip before a stronger one is the same edge */
+  for(const z of[-o,o])for(let q=2;top&&q<=R;q++){const X=x+Math.sign(z)*q,j=i+z*q;if(X<8||X>W-9||j<0||j>=N||m[j]<m[i]*.62)break;if(m[j]>m[i])top=false}
+  if(top){out[i]=m[i];peaks.push(m[i])}}
+ peaks.sort((a,b)=>b-a);grad={m:out,peaks:Float32Array.from(peaks)}}
+function trace(){const d=$('detail').value/100,{m,peaks}=grad,N=W*H
+ lines=[];if(!peaks.length)return
+ const hi=Math.min(1.5-1.1*d,Math.max(1-.85*d,peaks[Math.min(peaks.length-1,Math.floor(peaks.length*(.06+.6*d)))])),lo=hi*.45
+ const on=new Uint8Array(N),st=[],nb=[1,W,-1,-W,1+W,W-1,-1-W,1-W]
+ for(let i=0;i<N;i++)if(m[i]>=hi&&!on[i]){on[i]=1;st.push(i);while(st.length){const j=st.pop();for(const o of nb)if(!on[j+o]&&m[j+o]>=lo){on[j+o]=1;st.push(j+o)}}}
+ const used=new Uint8Array(N),deg=i=>{let n=0;for(const o of nb)n+=on[i+o]&&!used[i+o]?1:0;return n}
+ const walk=s=>{const p=[];let i=s,dx=0,dy=0;for(;;){used[i]=1;p.push(i);let best=-1,bs=-9
+   for(const o of nb){const j=i+o;if(!on[j]||used[j])continue;const y=Math.round(o/W),x=o-y*W,sc=(x*dx+y*dy)/Math.hypot(x,y)+(x&&y?0:.05);if(sc>bs){bs=sc;best=j}}
+   if(best<0||(p.length>4&&bs<-.8))break
+   const k=p[Math.max(0,p.length-4)];dx=best%W-k%W;dy=((best/W)|0)-((k/W)|0);const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;i=best}
+  return p}
+ let ch=[];const min=8+$('speck').value*1.1
+ for(let i=0;i<N;i++)if(on[i]&&!used[i]&&deg(i)<=1)ch.push(walk(i))
+ for(let i=0;i<N;i++)if(on[i]&&!used[i]){const a=walk(i),b=deg(i)?walkBack(i):[];ch.push(b.length?b.reverse().concat(a):a)}
+ function walkBack(i){for(const o of nb)if(on[i+o]&&!used[i+o])return walk(i+o);return[]}
+ /* drop marks not attached to a big enough group of lines */
+ const own=new Int32Array(N).fill(-1);ch.forEach((c,k)=>c.forEach(i=>own[i]=k))
+ const par=ch.map((_,k)=>k),find=k=>{while(par[k]!==k)k=par[k]=par[par[k]];return k}
+ ch.forEach((c,k)=>{for(const i of[c[0],c[c.length-1]])for(const o of nb){const q=own[i+o];if(q>=0&&q!==k)par[find(k)]=find(q)}})
+ const sum=ch.map(()=>0);ch.forEach((c,k)=>sum[find(k)]+=c.length)
+ ch.forEach((c,k)=>{if(c.length<5||sum[find(k)]<min||(c.length<min*.35)){c.forEach(i=>own[i]=-1);ch[k]=null}})
+ const G=7
+ ch.forEach((c,k)=>{if(!c)return
+  let X=c.map(i=>i%W+.5),Y=c.map(i=>((i/W)|0)+.5);const n=X.length,loop=n>12&&Math.hypot(X[0]-X[n-1],Y[0]-Y[n-1])<G
+  for(let r=0;r<7;r++){const f=a=>a.map((v,i)=>{if(!loop&&(i===0||i===n-1))return v;return(a[(i+n-1)%n]+2*v+a[(i+1)%n])/4});X=f(X);Y=f(Y)}
+  const p=[];for(let i=0;i<n;i+=3)p.push(X[i],Y[i]);if((n-1)%3)p.push(X[n-1],Y[n-1])
+  if(loop)p.push(X[0],Y[0]);else for(const end of[0,1]){const i=end?c[n-1]:c[0],x=i%W,y=(i/W)|0;let bd=G*G+1,bx,by
+   for(let v=-G;v<=G;v++)for(let u=-G;u<=G;u++){const a=x+u,b=y+v;if(a<0||b<0||a>=W||b>=H)continue;const q=own[b*W+a];if(q>=0&&q!==k&&u*u+v*v<bd){bd=u*u+v*v;bx=a+.5;by=b+.5}}
+   if(bx!==undefined)end?p.push(bx,by):p.unshift(bx,by)}
+  lines.push(p.map(v=>Math.round(v*10)/10))})}
+
+/* ---------- drawing ---------- */
+const lw=()=>$('thick').value/10*Math.max(W,H)/1100
+function path(c,p){c.beginPath();c.moveTo(p[0],p[1]);if(p.length===2)c.lineTo(p[0]+.01,p[1])
+ let i=2;for(;i<p.length-2;i+=2)c.quadraticCurveTo(p[i],p[i+1],(p[i]+p[i+2])/2,(p[i+1]+p[i+3])/2);if(i<p.length)c.lineTo(p[i],p[i+1]);c.stroke()}
+function art(c,pg,k){c.save();c.setTransform(k,0,0,k,0,0);c.fillStyle='#fff';c.fillRect(0,0,pg.w,pg.h);c.lineCap=c.lineJoin='round'
+ c.strokeStyle='#000';c.lineWidth=pg.t;for(const p of pg.lines)path(c,p)
+ for(const e of pg.edits){c.strokeStyle=e.e?'#fff':'#000';c.lineWidth=e.w;path(c,e.p)}c.restore()}
+const page=()=>({w:W,h:H,t:lw(),lines,edits})
+let layer=document.createElement('canvas')
+function render(fresh=true){if(fresh){if(layer.width!==W*S||layer.height!==H*S){layer.width=W*S;layer.height=H*S}art(layer.getContext('2d'),page(),S)}
+ if(cv.width!==W*S||cv.height!==H*S){cv.width=W*S;cv.height=H*S}
+ cx.drawImage(layer,0,0)
+ if(tool==='compare'){const x=Math.round(split*cv.width);if(x>0)cx.drawImage(photo,0,0,x/S,H,0,0,x,cv.height);cx.fillStyle='#d92d3a';cx.fillRect(x-4,0,8,cv.height);cx.beginPath();cx.arc(x,cv.height/2,cv.width*.025,0,7);cx.fill()}
+ $('undo').disabled=!edits.length}
+function run(stage){const id=++job;$('busy').hidden=false
+ setTimeout(()=>{if(id!==job)return;try{if(stage>1||!grad)gradient();trace();render();ready=true}catch(e){console.error(e);say('That photo could not be processed. Try another one.')}$('busy').hidden=true},40)}
+function setPhoto(src,sw,sh){const k=Math.min(2.5,MAX/Math.max(sw,sh));W=Math.max(16,Math.round(sw*k));H=Math.max(16,Math.round(sh*k))
+ photo=document.createElement('canvas');photo.width=W;photo.height=H;const c=photo.getContext('2d',{willReadFrequently:true});c.imageSmoothingQuality='high';c.fillStyle='#fff';c.fillRect(0,0,W,H);c.drawImage(src,0,0,W,H)
+ const d=c.getImageData(0,0,W,H).data,N=W*H;rgb=[0,1,2].map(j=>{const a=new Float32Array(N);for(let i=0;i<N;i++)a[i]=d[i*4+j]/255;return a})
+ edits=[];grad=null;split=.5;setTool('compare',false);run(2)}
+async function open(f){if(!f)return;say('Opening photo…')
+ try{let b;try{b=await createImageBitmap(f,{imageOrientation:'from-image'})}catch(_){b=new Image();b.src=URL.createObjectURL(f);await b.decode()}
+  setPhoto(b,b.width,b.height);sample=false;say('Drag across the picture to compare. Move the sliders until the lines look right.')}
+ catch(e){say('That file could not be opened. Try a JPEG or PNG photo.')}}
+for(const i of['cam','gal'])$(i).onchange=e=>{open(e.target.files[0]);e.target.value=''}
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();open(e.dataTransfer.files[0])})
+
+/* ---------- tools ---------- */
+function setTool(t,r=true){tool=t;for(const k of['compare','view','pen','erase'])$('t-'+k).setAttribute('aria-pressed',k===t)
+ cv.style.touchAction=t==='pen'||t==='erase'?'none':'pan-y';cv.style.cursor=t==='compare'?'ew-resize':t==='view'?'default':'crosshair';if(r&&W)render(false)}
+for(const k of['compare','view','pen','erase'])$('t-'+k).onclick=()=>setTool(k)
+/* the canvas can be letterboxed by its max-height, so map through the drawn area */
+function pos(e){const r=cv.getBoundingClientRect(),k=Math.min(r.width/W,r.height/H);return[(e.clientX-r.left-(r.width-W*k)/2)/k,(e.clientY-r.top-(r.height-H*k)/2)/k]}
+let cur=null,drag=false
+cv.onpointerdown=e=>{if(!ready||tool==='view')return;drag=true;cv.setPointerCapture(e.pointerId);const p=pos(e)
+ if(tool==='compare'){split=Math.min(1,Math.max(0,p[0]/W));render(false)}else{cur={e:tool==='erase',w:tool==='erase'?Math.max(W,H)*.028:lw(),p:[...p]};edits.push(cur);render()}}
+cv.onpointermove=e=>{if(!drag)return;const p=pos(e);if(tool==='compare'){split=Math.min(1,Math.max(0,p[0]/W));render(false);return}
+ if(!cur)return;const q=cur.p,n=q.length;if(Math.hypot(p[0]-q[n-2],p[1]-q[n-1])<2)return
+ for(const c of[cx,layer.getContext('2d')]){c.save();c.scale(S,S);c.lineCap='round';c.lineWidth=cur.w;c.strokeStyle=cur.e?'#fff':'#000';c.beginPath();c.moveTo(q[n-2],q[n-1]);c.lineTo(...p);c.stroke();c.restore()}
+ q.push(...p.map(v=>Math.round(v*10)/10))}
+cv.onpointerup=cv.onpointercancel=()=>{if(cur)render();cur=null;drag=false}
+$('undo').onclick=()=>{edits.pop();render()}
+$('rot').onclick=()=>{const c=document.createElement('canvas');c.width=H;c.height=W;const g=c.getContext('2d');g.translate(H,0);g.rotate(Math.PI/2);g.drawImage(photo,0,0);setPhoto(c,H,W)}
+const mark=()=>{for(const l in LEVELS)$('l-'+l).setAttribute('aria-pressed',Object.keys(DEF).every(k=>+$(k).value===LEVELS[l][k]))}
+const keep=()=>{mark();try{localStorage.setItem('cp-sliders2',JSON.stringify(Object.fromEntries(Object.keys(DEF).map(k=>[k,+$(k).value]))))}catch(_){}}
+$('thick').oninput=()=>{render();keep()}
+for(const k of['detail','speck'])$(k).oninput=()=>{run(1);keep()}
+$('simp').oninput=()=>{grad=null;run(2);keep()}
+for(const l in LEVELS)$('l-'+l).onclick=()=>{for(const k in DEF)$(k).value=LEVELS[l][k];keep();grad=null;run(2)}
+
+/* ---------- saving ---------- */
+async function save(blob,name){if(app){const u=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob)});app.save(name,blob.type,u.slice(u.indexOf(',')+1));return}
+ if(!dl){say('Saving is not available in this view.');return}
+ try{await dl.save({filename:name,data:blob});say('Saved '+name+'.')}catch(e){say('The file was not saved.')}}
+$('png').onclick=()=>{if(!ready)return;const c=document.createElement('canvas'),k=3000/Math.max(W,H);c.width=Math.round(W*k);c.height=Math.round(H*k);art(c.getContext('2d'),page(),k);c.toBlob(b=>save(b,'coloring-page.png'),'image/png')}
+async function makePdf(pages,[pw,ph],backs){const enc=new TextEncoder(),parts=[],off=[];let len=0
+ const put=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length},obj=(n,f)=>{off[n]=len;put(n+' 0 obj\n');f();put('\nendobj\n')}
+ put('%PDF-1.4\n');const kids=[];let n=3;const f=v=>v.toFixed(2)
+ for(const g of pages){const M=36,turn=(g.w>g.h*1.05)&&ph>pw,w=turn?g.h:g.w,h=turn?g.w:g.h,k=Math.min((pw-2*M)/w,(ph-2*M)/h),ox=(pw-w*k)/2,oy=(ph-h*k)/2
+  const mt=turn?[0,k,k,0,ox,oy]:[k,0,0,-k,ox,oy+h*k]
+  let s=`q ${mt.map(v=>v.toFixed(5)).join(' ')} cm 0 0 ${g.w} ${g.h} re W n 1 J 1 j\n`
+  const ln=p=>{let a=p[0],b=p[1];s+=f(a)+' '+f(b)+' m ';if(p.length===2){s+=f(a+.01)+' '+f(b)+' l S\n';return}
+   let i=2;for(;i<p.length-2;i+=2){const qx=p[i],qy=p[i+1],x=(qx+p[i+2])/2,y=(qy+p[i+3])/2;s+=[a+(qx-a)*2/3,b+(qy-b)*2/3,x+(qx-x)*2/3,y+(qy-y)*2/3,x,y].map(f).join(' ')+' c\n';a=x;b=y}
+   if(i<p.length)s+=f(p[i])+' '+f(p[i+1])+' l ';s+='S\n'}
+  s+='0 G '+f(g.t)+' w\n';g.lines.forEach(ln);for(const e of g.edits){s+=(e.e?'1':'0')+' G '+f(e.w)+' w\n';ln(e.p)}s+='Q'
+  let d=enc.encode(s),z='';if(window.CompressionStream){d=new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());z='/Filter/FlateDecode'}
+  const a=n++,b=n++;kids.push(a);obj(a,()=>put(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<<>>/Contents ${b} 0 R>>`));obj(b,()=>{put(`<<${z}/Length ${d.length}>>stream\n`);put(d);put('\nendstream')})
+  if(backs){const e=n++;kids.push(e);obj(e,()=>put(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<<>>>>`))}}
+ obj(1,()=>put('<</Type/Catalog/Pages 2 0 R>>'));obj(2,()=>put(`<</Type/Pages/Count ${kids.length}/Kids[${kids.map(k=>k+' 0 R').join(' ')}]>>`))
+ const x=len;put(`xref\n0 ${n}\n0000000000 65535 f \n`);for(let i=1;i<n;i++)put(String(off[i]).padStart(10,'0')+' 00000 n \n');put(`trailer<</Size ${n}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`)
+ return new Blob(parts,{type:'application/pdf'})}
+$('pdf').onclick=async()=>{say('Making the PDF…');save(await makePdf(book,$('paper').value.split(',').map(Number),$('backs').checked),'coloring-book.pdf')}
+
+/* ---------- book, kept on this device ---------- */
+const db=new Promise(r=>{try{const q=indexedDB.open('coloring',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(_){r(null)}})
+const store=async()=>{const d=await db;if(d)try{d.transaction('kv','readwrite').objectStore('kv').put(book,'book')}catch(_){}}
+function shelf(){$('empty').hidden=book.length>0;$('pdf').disabled=!book.length;$('pages').replaceChildren(...book.map((g,i)=>{const d=document.createElement('div');d.className='pg';const c=document.createElement('canvas'),k=300/Math.max(g.w,g.h);c.width=g.w*k;c.height=g.h*k;c.setAttribute('aria-label','Page '+(i+1));art(c.getContext('2d'),{...g,t:Math.max(g.t,2.6)},k)
+  const r=document.createElement('div');r.className='row';const b=(t,l,fn,dis)=>{const e=document.createElement('button');e.textContent=t;e.setAttribute('aria-label',l);e.disabled=!!dis;e.onclick=()=>{fn();shelf();store()};r.append(e)}
+  b('←','Move page '+(i+1)+' earlier',()=>book.splice(i-1,0,...book.splice(i,1)),!i);b('Remove','Remove page '+(i+1),()=>{book.splice(i,1)});b('→','Move page '+(i+1)+' later',()=>book.splice(i+1,0,...book.splice(i,1)),i===book.length-1);d.append(c,r);return d}))}
+$('add').onclick=()=>{if(!ready)return;book.push(structuredClone(page()));shelf();store();say('Added as page '+book.length+' of your book.')}
+db.then(d=>{if(!d)return;const q=d.transaction('kv').objectStore('kv').get('book');q.onsuccess=()=>{if(Array.isArray(q.result)){book=q.result.concat(book);shelf()}}})
+
+/* ---------- sample picture ---------- */
+function demo(){const c=document.createElement('canvas');c.width=1000;c.height=1000;const g=c.getContext('2d'),fill=(col,f)=>{g.fillStyle=col;g.beginPath();f();g.fill()},lg=(y0,y1,a,b)=>{const l=g.createLinearGradient(0,y0,0,y1);l.addColorStop(0,a);l.addColorStop(1,b);return l}
+ g.fillStyle=lg(0,640,'#57b4ea','#d8f1fb');g.fillRect(0,0,1000,1000)
+ fill('#ffd84a',()=>g.arc(820,170,85,0,7));for(const[x,y,s]of[[190,150,1],[610,290,.7]])fill('#fff',()=>{for(const[a,b,r]of[[0,0,45],[55,-22,55],[115,0,45]]){g.moveTo(x+a*s+r*s,y+b*s);g.arc(x+a*s,y+b*s,r*s,0,7)}})
+ fill('#7fb069',()=>{g.moveTo(0,620);g.bezierCurveTo(200,470,380,520,560,630);g.bezierCurveTo(720,500,880,500,1000,590);g.lineTo(1000,1000);g.lineTo(0,1000)})
+ g.fillStyle=lg(640,1000,'#2f86c9','#174f8a');g.fillRect(0,640,1000,360)
+ fill('#e84a3c',()=>{g.moveTo(490,190);g.quadraticCurveTo(330,420,270,665);g.lineTo(490,665)});fill('#fff7e2',()=>{g.moveTo(520,240);g.quadraticCurveTo(700,430,740,665);g.lineTo(520,665)})
+ g.fillStyle='#5b3820';g.fillRect(494,150,20,570);fill('#f5b52e',()=>{g.moveTo(514,150);g.lineTo(610,180);g.lineTo(514,212)})
+ fill('#8a4b22',()=>{g.moveTo(220,705);g.lineTo(790,705);g.quadraticCurveTo(740,850,640,850);g.lineTo(350,850);g.quadraticCurveTo(260,840,220,705)});for(const x of[380,500,620]){fill('#ffe9a8',()=>g.arc(x,770,27,0,7))}
+ g.strokeStyle='#d5eefb';g.lineWidth=12;g.lineCap='round';for(const[x,y]of[[70,740],[850,790],[120,900],[480,925],[780,930]]){g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+25,y-26,x+50,y);g.quadraticCurveTo(x+75,y+26,x+100,y);g.stroke()}
+ return c}
+try{const s=JSON.parse(localStorage.getItem('cp-sliders2'));for(const k in DEF)if(s&&Number.isFinite(s[k]))$(k).value=s[k]}catch(_){}
+mark()
+{const c=demo();setPhoto(c,1000,1000)}
+window.__cp={setPhoto,makePdf,book,page,get lines(){return lines}}
+}</script></body></html>
